@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lojão de vinte on-line • Oficial</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+
+<style>
+:root{
+--primary:#ff6a00; --secondary:#ff3d00; --accent:#6a11cb;
+--bg:#f4f6f8; --card:#ffffff; --text:#222;
+}
+
+*{box-sizing:border-box}
+
+body{
+margin:0; font-family:Inter; background:var(--bg); padding:105px 0 80px;
+-webkit-user-select: none; user-select: none;
+}
+
+#search, .auth-box input { -webkit-user-select: text; user-select: text; }
+
+header{
+position:fixed; top:0; width:100%; background:#fff; padding:14px 16px;
+z-index:10; box-shadow:0 10px 30px rgba(0,0,0,.08);
+}
+
+.logo{ margin:0; font-size:22px; font-weight:800; color:var(--primary); text-align:center;}
+
+header input{ width:100%; padding:14px 18px; border-radius:30px; border:1px solid #ddd; margin-top:10px; outline:none;}
+
+.container{ max-width:1200px; margin:auto; padding:16px; }
+
+.grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:16px; animation:fade .4s ease; }
+
+.card{ background:#fff; border-radius:20px; padding:12px; box-shadow:0 10px 30px rgba(0,0,0,.05); position:relative; display:flex; flex-direction:column; transition: .3s;}
+.card:hover { transform: translateY(-5px); }
+.card img{ width:100%; border-radius:14px; margin-bottom:10px; cursor:pointer;}
+.preco{ font-size:18px; font-weight:800; color:var(--primary); margin-bottom:10px;}
+.btn{ margin-top:auto; padding:12px; border-radius:30px; text-align:center; font-weight:700; color:#fff; background:linear-gradient(135deg,var(--primary),var(--secondary)); text-decoration:none; border:none; cursor:pointer;}
+
+.fav-btn{ position:absolute; top:12px; right:12px; background:rgba(255,255,255,0.9); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:5;}
+.fav-btn svg{ width:18px; stroke:#ff3d3d; fill:none; pointer-events: none; }
+.fav-btn.active svg{ fill:#ff3d3d; }
+
+.cat-list{ display: flex; gap: 10px; overflow-x: auto; padding: 10px 0; margin-bottom: 10px; scrollbar-width: none;}
+.cat-item{ background: #fff; padding: 8px 18px; border-radius: 20px; font-weight: 600; white-space: nowrap; border: 1px solid #ddd; cursor: pointer;}
+.cat-item.active{ background: var(--primary); color: #fff; border-color: var(--primary);}
+
+.auth-box{ background:#fff; padding:25px; border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,.05); text-align:center; margin-top: 20px;}
+.auth-box input{ width:100%; padding:12px; margin:8px 0; border-radius:10px; border:1px solid #ddd; outline:none;}
+
+.modal{ position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:none; justify-content:center; align-items:center; z-index:1000; }
+.modal-content{ background:#fff; width:90%; max-width:400px; border-radius:25px; padding:25px; text-align:center; }
+.swipe{ display:flex; gap:10px; overflow-x:auto; margin-bottom: 15px; scroll-snap-type: x mandatory;}
+.swipe img{ width:100%; border-radius:15px; flex-shrink: 0; scroll-snap-align: center;}
+
+.buy-dialog { background: #fff; border-radius: 25px; padding: 30px; width: 85%; max-width: 350px; text-align: center; border: 2px solid var(--primary); }
+.loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.rank-item { display: flex; align-items: center; background: #fff; padding: 15px; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+.rank-pos { font-size: 24px; font-weight: 800; color: var(--primary); margin-right: 15px; width: 30px; }
+.rank-info { flex: 1; text-align: left; }
+
+.menu{ position:fixed; bottom:0; width:100%; background:#fff; display:flex; justify-content:space-around; padding:10px 0; box-shadow:0 -8px 30px rgba(0,0,0,.08); z-index:10;}
+.menu button{ background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:#888; font-weight:600; outline: none; cursor: pointer;}
+.menu .active{ color:var(--primary);}
+.menu svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; pointer-events: none;}
+
+.hidden{ display:none; }
+@keyframes fade{ from{opacity:0;transform:translateY(10px)} to{opacity:1}}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1 class="logo">Lojão de vinte on-line</h1>
+  <input id="search" placeholder="🔍 Buscar ofertas ou cursos...">
+</header>
+
+<div class="container">
+  <div id="cat-container" class="cat-list"></div>
+  <div id="produtos" class="grid"></div>
+  <div id="cursos" class="grid hidden"></div>
+  <div id="favoritos" class="grid hidden"></div>
+  
+  <div id="top" class="hidden">
+    <h2 style="text-align:center; margin-bottom:20px">🔥 Ranking de Sucesso</h2>
+    <div id="ranking-lista"></div>
+  </div>
+
+  <div id="perfil" class="hidden">
+    <div id="auth-forms" class="auth-box">
+      <h3 id="auth-title">Entrar na Conta</h3>
+      <input type="text" id="auth-nome" class="hidden" placeholder="Seu Nome">
+      <input type="email" id="auth-email" placeholder="E-mail">
+      <input type="password" id="auth-pass" placeholder="Senha">
+      <button class="btn" id="btn-principal-auth">Entrar</button>
+      <button class="btn btn-outline" style="background:none; color:#666; border:1px solid #ddd; margin-top:10px; width:100%; padding:10px; border-radius:20px" id="btn-switch-auth">Criar conta</button>
+    </div>
+
+    <div id="user-info" class="auth-box hidden">
+      <h2 id="user-display-nome">Nome</h2>
+      <p id="user-display-email" style="color:#888"></p>
+      <button class="btn" style="background:#eee; color:#333" id="btn-logout">Sair</button>
+      <button class="btn" style="background:#d63031; margin-top:15px" id="btn-excluir">Excluir Conta</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalGaleria" class="modal">
+  <div class="modal-content">
+    <div id="galeria" class="swipe"></div>
+    <h2 id="detNome" style="font-size:18px; margin:10px 0"></h2>
+    <div id="detPreco" class="preco"></div>
+    <button class="btn" id="detLink">Comprar agora</button>
+  </div>
+</div>
+
+<div id="buyDialog" class="modal">
+  <div class="buy-dialog">
+    <h3 style="margin:0; color:var(--text)">Quase lá!</h3>
+    <p style="color:#666; font-size:14px; margin:15px 0">Estamos te levando para a loja oficial com segurança.</p>
+    <div class="loader"></div>
+    <button class="btn" id="btnConfirmGo" style="margin-bottom:10px">Ir Agora</button>
+    <button id="btnCancelGo" style="background:none; border:none; color:#999; cursor:pointer; font-weight:600">Cancelar</button>
+  </div>
+</div>
+
+<div class="menu">
+  <button id="btnHome" class="active"><svg viewBox="0 0 24 24"><path d="M3 10L12 3l9 7v10a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></svg>Home</button>
+  <button id="btnCur"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Cursos</button>
+  <button id="btnTop"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg>Top</button>
+  <button id="btnFav"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l7.8-7.6z"/></svg>Favs</button>
+  <button id="btnUser"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Perfil</button>
+</div>
+
+<script>
+// CONFIGURAÇÃO FIREBASE
+firebase.initializeApp({
+  apiKey: "AIzaSyDJbGgdItoSXV32BUPRx6lJ142zkbVxUug",
+  databaseURL: "https://servereconomizaja-mobile-default-rtdb.firebaseio.com",
+  projectId: "servereconomizaja-mobile"
+});
+
+const db = firebase.database().ref("produtos");
+const auth = firebase.auth();
+let cache = {};
+let favoritosLS = JSON.parse(localStorage.getItem("fav")) || {};
+let cliquesLS = JSON.parse(localStorage.getItem("cliques")) || [];
+let categoriaAtiva = "Todas";
+let timerCompra;
+
+// --- FUNÇÕES DE NAVEGAÇÃO E UI ---
+function abrir(t) {
+    ['produtos','cursos','favoritos','perfil','cat-container','top'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el) el.classList.add('hidden');
+    });
+    ['btnHome','btnCur','btnFav','btnUser','btnTop'].forEach(b => document.getElementById(b).classList.remove('active'));
+    
+    if(t==='home') { document.getElementById('produtos').classList.remove('hidden'); document.getElementById('cat-container').classList.remove('hidden'); document.getElementById('btnHome').classList.add('active'); }
+    if(t==='cursos') { document.getElementById('cursos').classList.remove('hidden'); document.getElementById('btnCur').classList.add('active'); }
+    if(t==='fav') { document.getElementById('favoritos').classList.remove('hidden'); document.getElementById('btnFav').classList.add('active'); }
+    if(t==='perfil') { document.getElementById('perfil').classList.remove('hidden'); document.getElementById('btnUser').classList.add('active'); }
+    if(t==='top') { document.getElementById('top').classList.remove('hidden'); document.getElementById('btnTop').classList.add('active'); }
+}
+
+// EVENT LISTENERS DO MENU
+document.getElementById('btnHome').addEventListener('click', () => abrir('home'));
+document.getElementById('btnCur').addEventListener('click', () => abrir('cursos'));
+document.getElementById('btnTop').addEventListener('click', () => abrir('top'));
+document.getElementById('btnFav').addEventListener('click', () => abrir('fav'));
+document.getElementById('btnUser').addEventListener('click', () => abrir('perfil'));
+
+// --- LOGICA DE COMPRA ---
+function iniciarCompra(id, link) {
+    const dialog = document.getElementById("buyDialog");
+    const btnGo = document.getElementById("btnConfirmGo");
+    dialog.style.display = "flex";
+    btnGo.onclick = () => clicarRedirecionar(id, link);
+    timerCompra = setTimeout(() => clicarRedirecionar(id, link), 3000);
+}
+
+function clicarRedirecionar(id, link) {
+    clearTimeout(timerCompra);
+    document.getElementById("buyDialog").style.display = "none";
+    if(!cliquesLS.includes(id)) {
+        db.child(id+"/cliques").transaction(c => (c||0)+1);
+        cliquesLS.push(id);
+        localStorage.setItem("cliques", JSON.stringify(cliquesLS));
+    }
+    window.open(link, "_blank");
+}
+
+document.getElementById('btnCancelGo').addEventListener('click', () => {
+    clearTimeout(timerCompra);
+    document.getElementById("buyDialog").style.display = "none";
+});
+
+// --- RENDERIZAÇÃO ---
+db.on("value", snap => {
+    cache = {};
+    const categorias = new Set(["Todas"]);
+    const produtosDiv = document.getElementById("produtos");
+    const cursosDiv = document.getElementById("cursos");
+    const favoritosDiv = document.getElementById("favoritos");
+    const rankingDiv = document.getElementById("ranking-lista");
+    
+    produtosDiv.innerHTML = ""; cursosDiv.innerHTML = ""; favoritosDiv.innerHTML = ""; rankingDiv.innerHTML = "";
+    let todosProdutos = [];
+
+    snap.forEach(i => {
+        const p = i.val(); p.id = i.key;
+        cache[p.id] = p;
+        todosProdutos.push(p);
+        if(p.categoria && p.categoria !== "Cursos") categorias.add(p.categoria);
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+            <div class="fav-btn ${favoritosLS[p.id]?'active':''}" data-id="${p.id}">
+                <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l7.8-7.6z"/></svg>
+            </div>
+            <img src="${p.imagens?.img1}" class="view-galery" data-id="${p.id}">
+            <div style="font-size:13px; font-weight:600; margin-top:5px">${p.nome}</div>
+            <div class="preco">R$ ${p.preco}</div>
+            <button class="btn buy-btn" data-id="${p.id}" data-link="${p.link}">Comprar agora</button>
+        `;
+
+        if(p.categoria === "Cursos") cursosDiv.appendChild(card);
+        else if(categoriaAtiva === "Todas" || p.categoria === categoriaAtiva) produtosDiv.appendChild(card);
+        if(favoritosLS[p.id]) favoritosDiv.appendChild(card.cloneNode(true));
+    });
+
+    renderCategorias(categorias);
+    renderRanking(todosProdutos);
+    atribuirEventosCards();
+});
+
+function atribuirEventosCards() {
+    document.querySelectorAll('.buy-btn').forEach(btn => {
+        btn.onclick = (e) => iniciarCompra(e.target.dataset.id, e.target.dataset.link);
+    });
+    document.querySelectorAll('.view-galery').forEach(img => {
+        img.onclick = (e) => abrirGaleria(e.target.dataset.id);
+    });
+    document.querySelectorAll('.fav-btn').forEach(btn => {
+        btn.onclick = (e) => {
+            const id = e.target.dataset.id;
+            favoritosLS[id] = !favoritosLS[id];
+            localStorage.setItem("fav", JSON.stringify(favoritosLS));
+            e.target.classList.toggle("active");
+        };
+    });
+}
+
+function renderCategorias(set) {
+    const container = document.getElementById("cat-container");
+    container.innerHTML = "";
+    set.forEach(cat => {
+        const item = document.createElement('div');
+        item.className = `cat-item ${categoriaAtiva===cat?'active':''}`;
+        item.innerText = cat;
+        item.onclick = () => { categoriaAtiva = cat; db.once("value", () => {}); };
+        container.appendChild(item);
+    });
+}
+
+function renderRanking(lista) {
+    lista.sort((a,b) => (b.cliques||0) - (a.cliques||0)).slice(0,10).forEach((p, i) => {
+        document.getElementById("ranking-lista").innerHTML += `
+        <div class="rank-item">
+            <div class="rank-pos">#${i+1}</div>
+            <img src="${p.imagens?.img1}" style="width:50px; border-radius:8px; margin-right:15px">
+            <div class="rank-info">
+                <div style="font-weight:700; font-size:14px">${p.nome}</div>
+                <div style="font-size:12px; color:#888">${p.cliques||0} Cliques</div>
+            </div>
+        </div>`;
+    });
+}
+
+function abrirGaleria(id) {
+    const p = cache[id];
+    const gal = document.getElementById("galeria");
+    gal.innerHTML = "";
+    Object.values(p.imagens || {}).forEach(img => { if(img) gal.innerHTML += `<img src="${img}">`; });
+    document.getElementById("detNome").innerText = p.nome;
+    document.getElementById("detPreco").innerText = "R$ " + p.preco;
+    document.getElementById("detLink").onclick = () => iniciarCompra(p.id, p.link);
+    document.getElementById("modalGaleria").style.display = "flex";
+}
+
+// FECHAR MODAL AO CLICAR FORA
+window.onclick = (event) => {
+    if (event.target.classList.contains('modal')) event.target.style.display = "none";
+};
+
+// --- AUTH LOGIC ---
+let modoCad = false;
+document.getElementById('btn-switch-auth').onclick = () => {
+    modoCad = !modoCad;
+    document.getElementById("auth-nome").classList.toggle("hidden", !modoCad);
+    document.getElementById("auth-title").innerText = modoCad ? "Criar Conta" : "Entrar";
+    document.getElementById("btn-principal-auth").innerText = modoCad ? "Cadastrar" : "Entrar";
+};
+
+document.getElementById('btn-principal-auth').onclick = () => {
+    const email = document.getElementById("auth-email").value;
+    const pass = document.getElementById("auth-pass").value;
+    const nome = document.getElementById("auth-nome").value;
+    if(modoCad) {
+        auth.createUserWithEmailAndPassword(email, pass).then(u => {
+            u.user.updateProfile({displayName: nome});
+            alert("Conta criada!");
+        }).catch(e => alert(e.message));
+    } else {
+        auth.signInWithEmailAndPassword(email, pass).catch(e => alert(e.message));
+    }
+};
+
+auth.onAuthStateChanged(user => {
+    if(user) {
+        document.getElementById("auth-forms").classList.add("hidden");
+        document.getElementById("user-info").classList.remove("hidden");
+        document.getElementById("user-display-nome").innerText = user.displayName || "Usuário";
+        document.getElementById("user-display-email").innerText = user.email;
+    } else {
+        document.getElementById("auth-forms").classList.remove("hidden");
+        document.getElementById("user-info").classList.add("hidden");
+    }
+});
+
+document.getElementById('btn-logout').onclick = () => auth.signOut();
+document.getElementById('btn-excluir').onclick = () => { if(confirm("Excluir conta?")) auth.currentUser.delete(); };
+
+// BUSCA
+document.getElementById('search').oninput = (e) => {
+    const v = e.target.value.toLowerCase();
+    document.querySelectorAll(".card").forEach(c => c.style.display = c.innerText.toLowerCase().includes(v) ? "flex" : "none");
+};
+
+// PROTEÇÃO
+document.addEventListener('contextmenu', e => { if(e.target.id !== 'search') e.preventDefault(); });
+</script>
+</body>
+</html>

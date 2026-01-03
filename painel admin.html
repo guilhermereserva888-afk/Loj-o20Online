@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin • EconomizaJá</title>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body{font-family:'Inter',Arial;background:#f4f4f4;padding:20px;max-width: 600px; margin: auto;}
+h2, h3 {color: #333;}
+input,select,button,textarea{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-family: inherit;}
+textarea{height: 80px; resize: vertical;}
+button{background:#111;color:#fff;font-weight:600; cursor: pointer; border: none;}
+button:hover{opacity: 0.9;}
+.card{background:#fff;padding:15px;border-radius:14px;margin-top:15px;box-shadow:0 5px 20px rgba(0,0,0,.1)}
+.actions{display: flex; gap: 8px;}
+.actions button{background:#ff6a00;margin-top:6px}
+.delete{background:#d63031!important}
+.badge{display:inline-block;background:#eee;padding:4px 10px;border-radius:20px;font-size:12px;margin-top:5px; margin-right: 5px;}
+.img-group{background: #e9e9e9; padding: 10px; border-radius: 10px; margin: 10px 0;}
+.row{display: flex; gap: 10px;}
+</style>
+</head>
+
+<body>
+
+<h2>🛠 Painel Admin</h2>
+
+<h3>🔥 Ranking de Cliques</h3>
+<div id="ranking"></div>
+<hr>
+
+<h3>Adicionar Produto ou Curso</h3>
+<input id="nome" placeholder="Nome do Produto/Curso">
+<textarea id="descricao" placeholder="Descrição detalhada do item"></textarea>
+
+<div class="row">
+    <input id="precoDe" placeholder="Preço DE (Ex: 199,00)">
+    <input id="preco" placeholder="Preço POR (Ex: 97,00)">
+</div>
+
+<input id="link" placeholder="Link (URL de Afiliado ou Curso)">
+
+<select id="categoria">
+    <option value="">Selecione a Categoria</option>
+    <option value="Cursos">🎓 Cursos</option>
+    <option>Promoções</option>
+    <option>Eletrônicos</option>
+    <option>Gamer</option>
+    <option>Casa</option>
+    <option>Cozinha</option>
+    <option>Moda</option>
+    <option>Beleza & Saúde</option>
+    <option>Brinquedos</option>
+    <option>Esportes</option>
+    <option>Ferramentas</option>
+    <option>Automotivo</option>
+    <option>Papelaria</option>
+    <option>Pet Shop</option>
+    <option>Livros</option>
+</select>
+
+
+<div class="img-group">
+    <small>Imagens (URLs):</small>
+    <input id="img1" placeholder="Imagem Principal (Obrigatória)">
+    <input id="img2" placeholder="Imagem 2 (Opcional)">
+    <input id="img3" placeholder="Imagem 3 (Opcional)">
+    <input id="img4" placeholder="Imagem 4 (Opcional)">
+    <input id="img5" placeholder="Imagem 5 (Opcional)">
+</div>
+
+<button id="btnSalvar" onclick="salvar()">Salvar no Banco de Dados</button>
+
+<hr>
+<h3>Itens Cadastrados</h3>
+<div id="lista"></div>
+
+<script>
+// Configuração do Firebase
+firebase.initializeApp({
+  apiKey: "AIzaSyDJbGgdItoSXV32BUPRx6lJ142zkbVxUug",
+  databaseURL: "https://servereconomizaja-mobile-default-rtdb.firebaseio.com",
+  projectId: "servereconomizaja-mobile"
+});
+
+const db = firebase.database().ref("produtos");
+let editId = null;
+
+// Função para Salvar ou Atualizar
+function salvar(){
+    if(!nome.value || !preco.value || !img1.value){
+        alert("Preencha Nome, Preço e a Imagem 1!");
+        return;
+    }
+
+    const data = {
+        nome: nome.value,
+        descricao: descricao.value,
+        precoDe: precoDe.value,
+        preco: preco.value,
+        link: link.value,
+        categoria: categoria.value,
+        imagens: {
+            img1: img1.value,
+            img2: img2.value,
+            img3: img3.value,
+            img4: img4.value,
+            img5: img5.value
+        }
+    };
+
+    if(editId){
+        db.child(editId).update(data);
+        alert("Atualizado com sucesso!");
+    } else {
+        data.cliques = 0; // Novos itens começam com 0 cliques
+        db.push(data);
+        alert("Cadastrado com sucesso!");
+    }
+
+    editId = null;
+    limpar();
+}
+
+// Escutar mudanças no Banco de Dados
+db.on("value", snap => {
+    lista.innerHTML = "";
+    snap.forEach(item => {
+        let p = item.val();
+        lista.innerHTML += `
+        <div class="card">
+            <b>${p.nome}</b><br>
+            <small>${p.descricao || 'Sem descrição'}</small><br>
+            <span class="badge" style="background:#ffeaa7">R$ ${p.preco}</span>
+            <span class="badge">${p.categoria}</span>
+            <span class="badge">📊 ${p.cliques || 0} cliques</span>
+            <div class="actions">
+                <button onclick="editar('${item.key}')">Editar</button>
+                <button class="delete" onclick="excluir('${item.key}')">Excluir</button>
+            </div>
+        </div>`;
+    });
+});
+
+// Editar Item
+function editar(id){
+    db.child(id).once("value", s => {
+        let p = s.val();
+        nome.value = p.nome;
+        descricao.value = p.descricao || "";
+        precoDe.value = p.precoDe || "";
+        preco.value = p.preco;
+        link.value = p.link;
+        categoria.value = p.categoria;
+        img1.value = p.imagens?.img1 || "";
+        img2.value = p.imagens?.img2 || "";
+        img3.value = p.imagens?.img3 || "";
+        img4.value = p.imagens?.img4 || "";
+        img5.value = p.imagens?.img5 || "";
+        editId = id;
+        btnSalvar.innerText = "Atualizar Item";
+        window.scrollTo(0,0);
+    });
+}
+
+// Excluir Item
+function excluir(id){
+    if(confirm("Tem certeza que deseja excluir este item?")) {
+        db.child(id).remove();
+    }
+}
+
+// Limpar Campos
+function limpar(){
+    nome.value = descricao.value = precoDe.value = preco.value = link.value = categoria.value = "";
+    img1.value = img2.value = img3.value = img4.value = img5.value = "";
+    btnSalvar.innerText = "Salvar no Banco de Dados";
+}
+
+// Ranking de Cliques
+db.orderByChild("cliques").limitToLast(5).on("value", snap => {
+    ranking.innerHTML = "";
+    let arr = [];
+    snap.forEach(i => arr.push(i.val()));
+    arr.reverse().forEach((p, i) => {
+        ranking.innerHTML += `
+        <div class="card" style="border-left: 5px solid #ff6a00">
+            <b>#${i+1} ${p.nome}</b><br>
+            📊 ${p.cliques || 0} cliques totais
+        </div>`;
+    });
+});
+</script>
+
+</body>
+</html>
